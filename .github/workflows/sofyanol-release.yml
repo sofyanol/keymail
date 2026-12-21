@@ -1,0 +1,41 @@
+name: KeyMail Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install NSIS
+        run: choco install nsis -y
+
+      - name: Run otp-capture tests
+        run: cargo test -p otp-capture
+
+      - name: Build release binary
+        run: cargo build --release --bin flectar-mail
+
+      - name: Package single KeyMail-Setup.exe installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist-setup -Force | Out-Null
+          $ver = "${{ github.ref_name }}".TrimStart('v')
+          & "C:\Program Files (x86)\NSIS\makensis.exe" "/DAPP_VERSION=$ver" packaging/keymail-installer.nsi
+
+      - name: Publish GitHub Release (single installer only)
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist-setup/KeyMail-Setup.exe
+          generate_release_notes: true

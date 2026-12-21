@@ -60,7 +60,8 @@ impl OtpCaptureEngine {
 
     pub fn record(&mut self, report: &AnalysisReport) {
         self.prune_history();
-        self.history.retain(|item| item.capture.message_id != report.capture.message_id);
+        self.history
+            .retain(|item| item.capture.message_id != report.capture.message_id);
         self.history.push_front(RecentCapture {
             capture: report.capture.clone(),
             captured_at_ms: Utc::now().timestamp_millis(),
@@ -117,8 +118,7 @@ where
     if input.message_id > 0 && !config.is_account_included(input.account_id) {
         return None;
     }
-    if config.is_sender_ignored(&input.sender_email)
-        || config.is_sender_ignored(&input.sender_name)
+    if config.is_sender_ignored(&input.sender_email) || config.is_sender_ignored(&input.sender_name)
     {
         return None;
     }

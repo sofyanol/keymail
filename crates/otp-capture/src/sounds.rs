@@ -65,9 +65,11 @@ pub fn synthesize_wav(style: SoundStyle, event: SoundEvent, volume_percent: u8) 
         (SoundStyle::ModernGlass, SoundEvent::ActionSuccess) => {
             &[(0.0, 783.99, 0.10), (0.055, 1046.5, 0.18)]
         }
-        (SoundStyle::ModernGlass, SoundEvent::LinkAlert) => {
-            &[(0.0, 523.25, 0.18), (0.09, 659.25, 0.20), (0.18, 783.99, 0.26)]
-        }
+        (SoundStyle::ModernGlass, SoundEvent::LinkAlert) => &[
+            (0.0, 523.25, 0.18),
+            (0.09, 659.25, 0.20),
+            (0.18, 783.99, 0.26),
+        ],
         (SoundStyle::SoftWarm, SoundEvent::CodeCaptured) => {
             &[(0.0, 440.0, 0.24), (0.08, 554.37, 0.28)]
         }
@@ -80,11 +82,7 @@ pub fn synthesize_wav(style: SoundStyle, event: SoundEvent, volume_percent: u8) 
         _ => &[(0.0, 660.0, 0.14)],
     };
 
-    let total_secs = notes
-        .iter()
-        .map(|(s, _, d)| s + d)
-        .fold(0.2_f32, f32::max)
-        + 0.04;
+    let total_secs = notes.iter().map(|(s, _, d)| s + d).fold(0.2_f32, f32::max) + 0.04;
     let total_samples = (total_secs * SAMPLE_RATE as f32) as usize;
     let mut pcm = vec![0_i16; total_samples];
 
@@ -106,11 +104,13 @@ pub fn synthesize_wav(style: SoundStyle, event: SoundEvent, volume_percent: u8) 
             let tone = match style {
                 SoundStyle::ModernGlass => {
                     // Pure sine + gentle harmonic shimmer.
-                    (TAU * freq * t).sin() + 0.22 * (TAU * freq * 2.0 * t).sin() * (-progress * 7.0).exp()
+                    (TAU * freq * t).sin()
+                        + 0.22 * (TAU * freq * 2.0 * t).sin() * (-progress * 7.0).exp()
                 }
                 _ => {
                     // Warm rounded fundamental.
-                    (TAU * freq * t).sin() + 0.10 * (TAU * freq * 3.0 * t).sin() * (-progress * 9.0).exp()
+                    (TAU * freq * t).sin()
+                        + 0.10 * (TAU * freq * 3.0 * t).sin() * (-progress * 9.0).exp()
                 }
             };
             let sample = (tone * env * gain * 32_767.0).clamp(-32_767.0, 32_767.0);

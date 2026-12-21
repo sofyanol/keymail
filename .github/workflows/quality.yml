@@ -222,7 +222,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
-          FORK_PULL_REQUEST: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+          FORK_PULL_REQUEST: ${{ github.repository != 'flectar/mail' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
           # Pinned by digest, and the tag names the server commit it was built
           # from. Update both together when the tests need a newer server.
           SYNC_SERVER_IMAGE: ghcr.io/flectar/mail-sync-server:sha-11097b0@sha256:73141b5afdc57f5511512875c72d5d569d495aaaf5c082f2a992cfa3a40684e1

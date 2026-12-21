@@ -1,5 +1,6 @@
 //! Secure OS credential storage for the dedicated Smart Capture API key.
 
+#[cfg(target_os = "windows")]
 const TARGET_NAME: &str = "KeyMail/otp-capture/ai-api-key";
 
 #[cfg(target_os = "windows")]
@@ -103,7 +104,10 @@ mod imp {
     }
 
     pub fn load_api_key() -> Option<String> {
-        FALLBACK_KEY.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        FALLBACK_KEY
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     pub fn clear_api_key() -> Result<(), String> {

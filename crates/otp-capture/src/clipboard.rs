@@ -1,6 +1,7 @@
 //! Secret clipboard helper with Windows clipboard-history / cloud-sync exclusion
 //! and optional automatic clearing after a configurable timeout.
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::time::Duration;
 
 /// Copies `text` to the clipboard. When `secret_mode` is true on Windows, excludes the
@@ -39,10 +40,10 @@ pub fn copy_code(text: &str, secret_mode: bool, clear_after_secs: u32) -> Result
             let expected = text.to_owned();
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_secs(u64::from(clear_after_secs)));
-                if let Ok(mut cb) = arboard::Clipboard::new() {
-                    if cb.get_text().is_ok_and(|cur| cur == expected) {
-                        let _ = cb.clear();
-                    }
+                if let Ok(mut cb) = arboard::Clipboard::new()
+                    && cb.get_text().is_ok_and(|cur| cur == expected)
+                {
+                    let _ = cb.clear();
                 }
             });
         }

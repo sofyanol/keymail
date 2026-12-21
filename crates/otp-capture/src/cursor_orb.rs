@@ -82,22 +82,24 @@ mod win {
     use std::ptr;
     use std::sync::{Arc, OnceLock};
     use std::time::{Duration, Instant};
-    use windows_sys::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
+    use windows_sys::Win32::Foundation::{
+        COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM,
+    };
     use windows_sys::Win32::Graphics::Gdi::{
         AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION,
-        CreateCompatibleDC, CreateDIBSection, CreateFontW, DIB_RGB_COLORS, DeleteDC, DeleteObject,
-        DrawTextW, FW_BOLD, FW_MEDIUM, GetDC, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST,
-        MONITORINFO, MonitorFromPoint, ReleaseDC, SelectObject, SetBkMode, SetTextColor,
-        TRANSPARENT, DT_LEFT, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER,
+        CreateCompatibleDC, CreateDIBSection, CreateFontW, DIB_RGB_COLORS, DT_LEFT, DT_NOPREFIX,
+        DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, FW_BOLD, FW_MEDIUM, GetDC,
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint, ReleaseDC,
+        SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
     };
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos,
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos, IDC_HAND,
         KillTimer, LoadCursorW, PM_REMOVE, PeekMessageW, PostQuitMessage, RegisterClassW,
         SW_SHOWNOACTIVATE, SetTimer, ShowWindow, TranslateMessage, ULW_ALPHA, UpdateLayeredWindow,
         WM_DESTROY, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP, WM_TIMER, WNDCLASSW, WS_EX_LAYERED,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP, IDC_HAND,
+        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
     };
 
     const TIMER_ID: usize = 1;
@@ -220,8 +222,18 @@ mod win {
         if !monitor.is_null() {
             let mut info = MONITORINFO {
                 cbSize: std::mem::size_of::<MONITORINFO>() as u32,
-                rcMonitor: RECT { left: 0, top: 0, right: 1920, bottom: 1080 },
-                rcWork: RECT { left: 0, top: 0, right: 1920, bottom: 1040 },
+                rcMonitor: RECT {
+                    left: 0,
+                    top: 0,
+                    right: 1920,
+                    bottom: 1080,
+                },
+                rcWork: RECT {
+                    left: 0,
+                    top: 0,
+                    right: 1920,
+                    bottom: 1040,
+                },
                 dwFlags: 0,
             };
             if unsafe { GetMonitorInfoW(monitor, &mut info) } != 0 {
@@ -339,7 +351,9 @@ mod win {
         };
 
         if let Some(close_at) = state.closing_at {
-            let left = close_at.saturating_duration_since(Instant::now()).as_secs_f32();
+            let left = close_at
+                .saturating_duration_since(Instant::now())
+                .as_secs_f32();
             let fade = (left / 0.16).clamp(0.0, 1.0);
             alpha_mul *= fade;
             if !state.payload.theme.reduced_motion {
@@ -378,7 +392,8 @@ mod win {
 
                 // Soft shadow underneath.
                 if d_shadow > 0.0 && d_shadow < 15.0 {
-                    let s_a = (1.0 - d_shadow / 15.0).powi(2) * (if theme.dark { 0.45 } else { 0.22 });
+                    let s_a =
+                        (1.0 - d_shadow / 15.0).powi(2) * (if theme.dark { 0.45 } else { 0.22 });
                     out_a = s_a;
                 }
 
@@ -432,7 +447,11 @@ mod win {
                         if ang < 0.0 {
                             ang += TAU;
                         }
-                        let arc_cov = if is_done || ang <= remaining_frac * TAU { 1.0 } else { 0.16 };
+                        let arc_cov = if is_done || ang <= remaining_frac * TAU {
+                            1.0
+                        } else {
+                            0.16
+                        };
                         let a = ring_stroke * arc_cov * 0.95;
                         let inv = 1.0 - a;
                         out_r = accent.r as f32 * a + out_r * inv;
@@ -488,7 +507,7 @@ mod win {
         } else {
             &state.payload.secondary_text
         };
-        let text_left = (PAD + 56) as i32;
+        let text_left = PAD + 56;
         let text_right = WIN_W - PAD - 12;
         unsafe {
             blend_text_line(
@@ -538,12 +557,25 @@ mod win {
                 bmiColors: [Default::default(); 1],
             };
             let mut bits: *mut std::ffi::c_void = ptr::null_mut();
-            let hbm = CreateDIBSection(screen_dc, &bi, DIB_RGB_COLORS, &mut bits, ptr::null_mut(), 0);
+            let hbm = CreateDIBSection(
+                screen_dc,
+                &bi,
+                DIB_RGB_COLORS,
+                &mut bits,
+                ptr::null_mut(),
+                0,
+            );
             if !hbm.is_null() && !bits.is_null() {
                 ptr::copy_nonoverlapping(pixels.as_ptr(), bits.cast::<u32>(), pixels.len());
                 let old = SelectObject(mem_dc, hbm);
-                let dst = POINT { x: state.win_x, y: state.win_y };
-                let size = SIZE { cx: WIN_W, cy: WIN_H };
+                let dst = POINT {
+                    x: state.win_x,
+                    y: state.win_y,
+                };
+                let size = SIZE {
+                    cx: WIN_W,
+                    cy: WIN_H,
+                };
                 let src = POINT { x: 0, y: 0 };
                 let blend = BLENDFUNCTION {
                     BlendOp: AC_SRC_OVER as u8,
@@ -552,15 +584,7 @@ mod win {
                     AlphaFormat: AC_SRC_ALPHA as u8,
                 };
                 UpdateLayeredWindow(
-                    state.hwnd,
-                    screen_dc,
-                    &dst,
-                    &size,
-                    mem_dc,
-                    &src,
-                    0,
-                    &blend,
-                    ULW_ALPHA,
+                    state.hwnd, screen_dc, &dst, &size, mem_dc, &src, 0, &blend, ULW_ALPHA,
                 );
                 SelectObject(mem_dc, old);
                 DeleteObject(hbm);
@@ -604,7 +628,16 @@ mod win {
             bmiColors: [Default::default(); 1],
         };
         let mut bits: *mut std::ffi::c_void = ptr::null_mut();
-        let hbm = unsafe { CreateDIBSection(screen_dc, &bi, DIB_RGB_COLORS, &mut bits, ptr::null_mut(), 0) };
+        let hbm = unsafe {
+            CreateDIBSection(
+                screen_dc,
+                &bi,
+                DIB_RGB_COLORS,
+                &mut bits,
+                ptr::null_mut(),
+                0,
+            )
+        };
         if !hbm.is_null() && !bits.is_null() {
             let old_bm = unsafe { SelectObject(mem_dc, hbm) };
             let font_name = wide("Segoe UI");
@@ -631,7 +664,12 @@ mod win {
                 SetBkMode(mem_dc, TRANSPARENT as i32);
                 SetTextColor(mem_dc, COLORREF::from(0x00FF_FFFF_u32)); // white mask on black
             }
-            let mut rect = RECT { left: 0, top: 0, right: w, bottom: h };
+            let mut rect = RECT {
+                left: 0,
+                top: 0,
+                right: w,
+                bottom: h,
+            };
             let mut wide_text = wide(text);
             unsafe {
                 DrawTextW(
@@ -646,14 +684,15 @@ mod win {
             for y in 0..h {
                 for x in 0..w {
                     let s = src[(y * w + x) as usize];
-                    let lum = (((s >> 16) & 0xFF) + ((s >> 8) & 0xFF) + (s & 0xFF)) as f32 / (3.0 * 255.0);
+                    let lum = (((s >> 16) & 0xFF) + ((s >> 8) & 0xFF) + (s & 0xFF)) as f32
+                        / (3.0 * 255.0);
                     let a = (lum * alpha_mul).clamp(0.0, 1.0);
                     if a <= 0.004 {
                         continue;
                     }
                     let dy = top + y;
                     let dx = left + x;
-                    if dx < 0 || dx >= WIN_W || dy < 0 || dy >= WIN_H {
+                    if !(0..WIN_W).contains(&dx) || !(0..WIN_H).contains(&dy) {
                         continue;
                     }
                     let idx = (dy * WIN_W + dx) as usize;

@@ -58,6 +58,8 @@ pub fn is_newer_version(current: &str, latest_tag: &str) -> bool {
 
 /// Queries the GitHub Releases API for the latest `sofyanol/keymail` release.
 pub async fn check_latest_release(current_version: &str) -> Result<UpdateCheckResult, String> {
+    // `otp-capture` is a standalone host-agnostic crate and cannot depend on `flectar-mail-core`.
+    #[allow(clippy::disallowed_methods)]
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(12))
         .user_agent(format!("KeyMail-Updater/{current_version}"))
@@ -88,7 +90,12 @@ pub async fn check_latest_release(current_version: &str) -> Result<UpdateCheckRe
         .assets
         .iter()
         .find(|a| a.name.eq_ignore_ascii_case(SETUP_ASSET_NAME))
-        .or_else(|| release.assets.iter().find(|a| a.name.to_ascii_lowercase().ends_with("-setup.exe")))
+        .or_else(|| {
+            release
+                .assets
+                .iter()
+                .find(|a| a.name.to_ascii_lowercase().ends_with("-setup.exe"))
+        })
         .map(|a| a.browser_download_url.clone());
 
     Ok(UpdateCheckResult {
@@ -107,6 +114,8 @@ pub async fn download_and_silent_install(download_url: &str) -> Result<PathBuf, 
     if !download_url.starts_with("https://") {
         return Err("Refusing to download update over non-HTTPS URL".to_owned());
     }
+    // `otp-capture` is a standalone host-agnostic crate and cannot depend on `flectar-mail-core`.
+    #[allow(clippy::disallowed_methods)]
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(180))
         .user_agent("KeyMail-Updater")

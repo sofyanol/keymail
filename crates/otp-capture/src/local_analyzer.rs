@@ -229,8 +229,17 @@ pub fn looks_like_verification_candidate(input: &EmailInput) -> bool {
         }
         let label = link.text.to_lowercase();
         [
-            "verify", "confirm", "activate", "sign in", "log in", "reset", "تأكيد", "تاكيد",
-            "تفعيل", "تحقق", "دخول",
+            "verify",
+            "confirm",
+            "activate",
+            "sign in",
+            "log in",
+            "reset",
+            "تأكيد",
+            "تاكيد",
+            "تفعيل",
+            "تحقق",
+            "دخول",
         ]
         .iter()
         .any(|w| label.contains(w))
@@ -338,9 +347,7 @@ fn extract_best_code(text: &str, lower: &str) -> Option<(String, f32)> {
 
         // Allow hyphenated numeric codes like "123-456" -> "123456".
         let cleaned = if raw_token.contains('-')
-            && raw_token
-                .bytes()
-                .all(|b| b.is_ascii_digit() || b == b'-')
+            && raw_token.bytes().all(|b| b.is_ascii_digit() || b == b'-')
         {
             raw_token.replace('-', "")
         } else {
@@ -352,8 +359,11 @@ fn extract_best_code(text: &str, lower: &str) -> Option<(String, f32)> {
         }
         let digits = cleaned.bytes().filter(u8::is_ascii_digit).count();
         let is_all_digits = digits == cleaned.len();
-        let is_alnum_code =
-            !is_all_digits && digits >= 2 && cleaned.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit());
+        let is_alnum_code = !is_all_digits
+            && digits >= 2
+            && cleaned
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit());
 
         if !is_all_digits && !is_alnum_code {
             continue;
@@ -423,7 +433,9 @@ fn extract_best_link<'a>(
     links: &'a [ExtractedLink],
     body_lower: &str,
 ) -> Option<(&'a ExtractedLink, f32)> {
-    let body_has_link_kw = POSITIVE_LINK_KEYWORDS.iter().any(|k| body_lower.contains(k));
+    let body_has_link_kw = POSITIVE_LINK_KEYWORDS
+        .iter()
+        .any(|k| body_lower.contains(k));
     let mut best: Option<(&'a ExtractedLink, i32)> = None;
 
     for link in links {
@@ -438,15 +450,29 @@ fn extract_best_link<'a>(
             score += 40;
         }
         if [
-            "verify", "confirm", "activate", "تأكيد", "تاكيد", "تفعيل", "تحقق",
+            "verify",
+            "confirm",
+            "activate",
+            "تأكيد",
+            "تاكيد",
+            "تفعيل",
+            "تحقق",
         ]
         .iter()
         .any(|w| label.contains(w))
         {
             score += 45;
-        } else if ["sign in", "log in", "reset", "magic", "دخول", "إعادة تعيين", "اعادة تعيين"]
-            .iter()
-            .any(|w| label.contains(w))
+        } else if [
+            "sign in",
+            "log in",
+            "reset",
+            "magic",
+            "دخول",
+            "إعادة تعيين",
+            "اعادة تعيين",
+        ]
+        .iter()
+        .any(|w| label.contains(w))
         {
             score += 35;
         }
@@ -559,17 +585,12 @@ fn extract_expiry_minutes(lower: &str) -> Option<u32> {
     for marker in markers {
         if let Some(pos) = lower.find(marker) {
             let after = &lower[pos + marker.len()..];
-            let num_str: String = after
-                .chars()
-                .take_while(|c| c.is_ascii_digit())
-                .collect();
+            let num_str: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
             if let Ok(n) = num_str.parse::<u32>()
                 && (1..=1440).contains(&n)
             {
                 let rest = after[num_str.len()..].trim_start();
-                if rest.starts_with("hour")
-                    || rest.starts_with("ساع")
-                    || rest.starts_with("hr")
+                if rest.starts_with("hour") || rest.starts_with("ساع") || rest.starts_with("hr")
                 {
                     return Some((n * 60).min(1440));
                 }
@@ -598,7 +619,10 @@ pub fn infer_service_name(input: &EmailInput) -> String {
 pub fn domains_related(a: &str, b: &str) -> bool {
     let a = a.to_ascii_lowercase();
     let b = b.to_ascii_lowercase();
-    a == b || a.ends_with(&format!(".{b}")) || b.ends_with(&format!(".{a}")) || registrable_domain(&a) == registrable_domain(&b)
+    a == b
+        || a.ends_with(&format!(".{b}"))
+        || b.ends_with(&format!(".{a}"))
+        || registrable_domain(&a) == registrable_domain(&b)
 }
 
 fn registrable_domain(host: &str) -> &str {

@@ -2,7 +2,9 @@
 
 use crate::config::{AiProvider, OtpCaptureConfig};
 use crate::html_extract::format_links_for_ai;
-use crate::local_analyzer::{ActionIntent, EmailInput, RiskLevel, VerificationCapture, domains_related, infer_service_name};
+use crate::local_analyzer::{
+    ActionIntent, EmailInput, RiskLevel, VerificationCapture, domains_related, infer_service_name,
+};
 use serde::Deserialize;
 use std::time::{Duration, Instant};
 use url::Url;
@@ -65,10 +67,13 @@ pub fn build_user_prompt(input: &EmailInput) -> String {
 }
 
 /// Parses strict JSON (tolerating optional ```json fences) returned by any AI backend.
-pub fn parse_ai_capture(raw: &str, input: &EmailInput) -> Result<Option<VerificationCapture>, String> {
+pub fn parse_ai_capture(
+    raw: &str,
+    input: &EmailInput,
+) -> Result<Option<VerificationCapture>, String> {
     let cleaned = strip_json_fence(raw);
-    let parsed: AiJsonResponse = serde_json::from_str(cleaned)
-        .map_err(|e| format!("Invalid AI JSON response: {e}"))?;
+    let parsed: AiJsonResponse =
+        serde_json::from_str(cleaned).map_err(|e| format!("Invalid AI JSON response: {e}"))?;
 
     if !parsed.is_verification {
         return Ok(None);
@@ -234,14 +239,20 @@ async fn call_provider(
         return Err("API key is missing for the selected provider".to_owned());
     }
 
+    // `otp-capture` is a standalone host-agnostic crate and cannot depend on `flectar-mail-core`.
+    #[allow(clippy::disallowed_methods)]
     let client = reqwest::Client::builder()
         .timeout(timeout)
         .build()
         .map_err(|e| format!("HTTP client error: {e}"))?;
 
     match provider {
-        AiProvider::Gemini => call_gemini(&client, base, model, key.unwrap_or_default(), system, user).await,
-        AiProvider::Anthropic => call_anthropic(&client, base, model, key.unwrap_or_default(), system, user).await,
+        AiProvider::Gemini => {
+            call_gemini(&client, base, model, key.unwrap_or_default(), system, user).await
+        }
+        AiProvider::Anthropic => {
+            call_anthropic(&client, base, model, key.unwrap_or_default(), system, user).await
+        }
         AiProvider::OpenAi | AiProvider::OpenRouter | AiProvider::Ollama | AiProvider::Custom => {
             call_openai_compat(&client, base, model, key, system, user).await
         }
@@ -272,11 +283,17 @@ async fn call_openai_compat(
     if let Some(key) = api_key {
         req = req.header("authorization", format!("Bearer {key}"));
     }
-    let resp = req.send().await.map_err(|e| format!("AI request failed: {e}"))?;
+    let resp = req
+        .send()
+        .await
+        .map_err(|e| format!("AI request failed: {e}"))?;
     let status = resp.status();
     let text = resp.text().await.map_err(|e| format!("Read error: {e}"))?;
     if !status.is_success() {
-        return Err(format!("HTTP {status}: {}", text.chars().take(200).collect::<String>()));
+        return Err(format!(
+            "HTTP {status}: {}",
+            text.chars().take(200).collect::<String>()
+        ));
     }
     let val: serde_json::Value =
         serde_json::from_str(&text).map_err(|e| format!("JSON parse error: {e}"))?;
@@ -310,7 +327,10 @@ async fn call_gemini(
     let status = resp.status();
     let text = resp.text().await.map_err(|e| format!("Read error: {e}"))?;
     if !status.is_success() {
-        return Err(format!("HTTP {status}: {}", text.chars().take(200).collect::<String>()));
+        return Err(format!(
+            "HTTP {status}: {}",
+            text.chars().take(200).collect::<String>()
+        ));
     }
     let val: serde_json::Value =
         serde_json::from_str(&text).map_err(|e| format!("JSON parse error: {e}"))?;
@@ -348,7 +368,10 @@ async fn call_anthropic(
     let status = resp.status();
     let text = resp.text().await.map_err(|e| format!("Read error: {e}"))?;
     if !status.is_success() {
-        return Err(format!("HTTP {status}: {}", text.chars().take(200).collect::<String>()));
+        return Err(format!(
+            "HTTP {status}: {}",
+            text.chars().take(200).collect::<String>()
+        ));
     }
     let val: serde_json::Value =
         serde_json::from_str(&text).map_err(|e| format!("JSON parse error: {e}"))?;

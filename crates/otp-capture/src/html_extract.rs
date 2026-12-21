@@ -353,9 +353,11 @@ fn build_link(href: &str, text: &str, is_button_box: bool) -> Option<ExtractedLi
             .any(|w| lower_text.contains(w) || lower_href.contains(w));
 
     // Ignore pure image/asset URLs.
-    if [".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".ico"]
-        .iter()
-        .any(|ext| parsed.path().to_ascii_lowercase().ends_with(ext))
+    if [
+        ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".css", ".ico",
+    ]
+    .iter()
+    .any(|ext| parsed.path().to_ascii_lowercase().ends_with(ext))
     {
         return None;
     }

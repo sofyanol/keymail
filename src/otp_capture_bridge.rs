@@ -410,12 +410,11 @@ pub(crate) fn handle_toast_action(message_id: i64, act: Act) {
 
     match act {
         Act::OtpCopy => {
-            if let Some(code) = &capture.code {
-                if clipboard::copy_code(code, cfg.secret_clipboard, cfg.clipboard_clear_secs)
+            if let Some(code) = &capture.code
+                && clipboard::copy_code(code, cfg.secret_clipboard, cfg.clipboard_clear_secs)
                     .is_ok()
-                {
-                    sounds::play(cfg.sound_style, SoundEvent::ActionSuccess, cfg.sound_volume);
-                }
+            {
+                sounds::play(cfg.sound_style, SoundEvent::ActionSuccess, cfg.sound_volume);
             }
         }
         Act::OtpAutoType => {

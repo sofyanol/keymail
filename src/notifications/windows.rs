@@ -61,15 +61,15 @@ use windows::{
 
 /// The installed copy's app id, on its process, its Start menu shortcut and
 /// its toasts (platform/windows/installer.iss).
-const INSTALLED_AUMID: &str = "Flectar.FlectarMail";
+const INSTALLED_AUMID: &str = "Sofyanol.KeyMail";
 /// A portable copy's app id, apart from the installed copy's.
-const PORTABLE_AUMID: &str = "Flectar.FlectarMail.Portable";
+const PORTABLE_AUMID: &str = "Sofyanol.KeyMail.Portable";
 /// The `Application Id` in platform/windows/msix/AppxManifest.xml.in.
-const PACKAGE_APPLICATION_ID: &str = "FlectarMail";
+const PACKAGE_APPLICATION_ID: &str = "KeyMail";
 /// The activator class the installer registers.
-const INSTALLED_ACTIVATOR: GUID = GUID::from_u128(0xED445996_CA23_4190_9817_4AABA2693036);
+const INSTALLED_ACTIVATOR: GUID = GUID::from_u128(0x9A81D3C4_7B2E_4F5A_81C2_0E6F9D4B2101);
 /// The activator class a portable copy registers for itself.
-const PORTABLE_ACTIVATOR: GUID = GUID::from_u128(0x41EF731B_ECFA_4F1F_8DB4_9B7B00AD4804);
+const PORTABLE_ACTIVATOR: GUID = GUID::from_u128(0x9A81D3C4_7B2E_4F5A_81C2_0E6F9D4B2102);
 /// The activator class the Store package declares.
 const PACKAGED_ACTIVATOR: GUID = GUID::from_u128(0x6D5AB7B0_F5FC_4A63_B767_DB4CE788E699);
 /// What COM starts the app with for a click while it isn't running, before
@@ -462,7 +462,7 @@ impl Toasts {
         let notifier = self.notifier()?;
         let document = XmlDocument::new()?;
         document.LoadXml(&HSTRING::from(
-            r#"<toast><visual><binding template="ToastGeneric"><text>Flectar Mail</text></binding></visual><audio silent="true"/></toast>"#,
+            r#"<toast><visual><binding template="ToastGeneric"><text>KeyMail</text></binding></visual><audio silent="true"/></toast>"#,
         ))?;
         let toast = ToastNotification::CreateToastNotification(&document)?;
         toast.SetTag(&HSTRING::from(INTRODUCTION_TAG))?;
@@ -794,6 +794,7 @@ fn tag_and_group(id: AlertId) -> (String, String) {
             format!("reminder-{event_id}-{occurrence}"),
             REMINDERS_GROUP.to_owned(),
         ),
+        AlertId::Otp { message_id } => (format!("otp-{message_id}"), "keymail-otp".to_owned()),
     }
 }
 
@@ -847,8 +848,8 @@ fn toast_xml(alert: &Alert) -> String {
     if !alert.actions.is_empty() {
         xml.push_str("<actions>");
         for (act, label) in &alert.actions {
-            // Joining opens a meeting, which may take the foreground.
-            let activation = if *act == Act::Join {
+            // Joining a meeting or reviewing a link may take the foreground.
+            let activation = if matches!(*act, Act::Join | Act::OtpReviewLink) {
                 "foreground"
             } else {
                 "background"
@@ -993,7 +994,7 @@ fn register_portable() -> Result<(), String> {
     let app = windows_registry::CURRENT_USER
         .create(format!(r"Software\Classes\AppUserModelId\{PORTABLE_AUMID}"))
         .map_err(|error| error.to_string())?;
-    app.set_expand_string("DisplayName", "Flectar Mail")
+    app.set_expand_string("DisplayName", "KeyMail")
         .and_then(|()| app.set_string("CustomActivator", &activator))
         .map_err(|error| error.to_string())?;
     if let Some(icon) = portable_icon() {

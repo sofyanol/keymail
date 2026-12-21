@@ -6,6 +6,7 @@ mod address_books;
 #[cfg(desktop)]
 pub mod agents;
 mod ai_features;
+mod otp_capture_bridge;
 #[cfg(any(test, all(glibc, target_arch = "aarch64")))]
 pub mod allocator_restart;
 mod app_icon;
@@ -5931,6 +5932,13 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
                     network::watch_metered(core.file_core(), app.as_weak(), &startup_runtime);
                     translation::core_ready(core.file_core());
                     ai_features::core_ready();
+                    otp_capture_bridge::core_ready(
+                        &app,
+                        &startup_runtime,
+                        core.file_core(),
+                        startup_notification_host.clone(),
+                        &startup_paths_for_ui.data_dir,
+                    );
                     if !startup_benchmark_disable_background {
                         core.notify_ui_ready();
                     }
@@ -7907,6 +7915,7 @@ pub fn run(platform: PlatformContext) -> Result<(), Box<dyn std::error::Error>> 
     translation::install(&app, &state, &runtime);
     plain_text_view::install(&app, &state, &runtime);
     ai_features::install(&app, &state, &runtime);
+    otp_capture_bridge::install(&app, &state, &runtime);
     network::install(&app, &state, &runtime);
     block_sender::install(&app, &state, &runtime);
     saved_searches::install(&app, &state, &runtime);

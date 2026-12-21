@@ -445,7 +445,13 @@ pub(super) async fn answer(core: &Core, act: Act, event: EventRoute) {
         }
         Act::Snooze => core.snooze_reminder(event_id, occurrence).await,
         Act::Dismiss => core.dismiss_reminder(event_id, occurrence).await,
-        Act::Open | Act::MarkRead | Act::Archive | Act::Delete => Ok(()),
+        Act::Open
+        | Act::MarkRead
+        | Act::Archive
+        | Act::Delete
+        | Act::OtpCopy
+        | Act::OtpAutoType
+        | Act::OtpReviewLink => Ok(()),
     };
     if let Err(error) = answered {
         tracing::warn!(%error, "reminders: could not answer a reminder");

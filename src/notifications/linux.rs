@@ -759,7 +759,7 @@ mod imp {
             // GNOME keeps an urgent one on screen until answered.
             let priority = match alert.id {
                 AlertId::Reminder { .. } => Priority::Urgent,
-                AlertId::Message { .. } | AlertId::Summary { .. } => Priority::Normal,
+                AlertId::Message { .. } | AlertId::Summary { .. } | AlertId::Otp { .. } => Priority::Normal,
             };
             let mut notification = Notification::new(&alert.title)
                 .body(body.as_str())

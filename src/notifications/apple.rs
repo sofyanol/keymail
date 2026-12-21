@@ -488,6 +488,7 @@ fn content(alert: &Alert) -> Retained<UNMutableNotificationContent> {
                 None
             },
         ),
+        AlertId::Otp { .. } => ("keymail-otp".to_owned(), None),
     };
     content.setThreadIdentifier(&NSString::from_str(&thread));
     if let Some(category) = category {

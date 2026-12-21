@@ -243,6 +243,8 @@ pub enum AlertId {
         event_id: i64,
         occurrence: i64,
     },
+    /// KeyMail Smart Verification Capture alert.
+    Otp { message_id: i64 },
 }
 
 impl AlertId {
@@ -251,6 +253,7 @@ impl AlertId {
             Self::Message { account_id, .. }
             | Self::Summary { account_id }
             | Self::Reminder { account_id, .. } => account_id,
+            Self::Otp { .. } => 0,
         }
     }
 
@@ -268,6 +271,7 @@ impl AlertId {
                 event_id,
                 occurrence,
             } => format!("reminder-{account_id}-{event_id}-{occurrence}"),
+            Self::Otp { message_id } => format!("otp-{message_id}"),
         }
     }
 }
@@ -307,6 +311,10 @@ pub enum Act {
     Snooze,
     /// Take a reminder away for good.
     Dismiss,
+    /// KeyMail Smart Capture actions.
+    OtpCopy,
+    OtpAutoType,
+    OtpReviewLink,
 }
 
 impl Act {
@@ -319,6 +327,9 @@ impl Act {
             Self::Join => "join",
             Self::Snooze => "snooze",
             Self::Dismiss => "dismiss",
+            Self::OtpCopy => "otp-copy",
+            Self::OtpAutoType => "otp-autotype",
+            Self::OtpReviewLink => "otp-review",
         }
     }
 
@@ -331,6 +342,9 @@ impl Act {
             "join" => Self::Join,
             "snooze" => Self::Snooze,
             "dismiss" => Self::Dismiss,
+            "otp-copy" => Self::OtpCopy,
+            "otp-autotype" => Self::OtpAutoType,
+            "otp-review" => Self::OtpReviewLink,
             _ => return None,
         })
     }
@@ -519,6 +533,11 @@ pub fn respond(response: Response) {
                 });
             });
         }
+        (act @ (Act::OtpCopy | Act::OtpAutoType | Act::OtpReviewLink), _) => {
+            if let Some(message_id) = response.route.message_id {
+                crate::otp_capture_bridge::handle_toast_action(message_id, act);
+            }
+        }
         (act, _) => {
             if let Some(message_id) = response.route.message_id {
                 let account_id = response.route.account_id;
@@ -620,7 +639,13 @@ pub fn respond_then(response: Response, done: impl FnOnce() + Send + 'static) {
 /// number.
 async fn act_on(core: &Core, act: Act, account_id: i64, message_id: i64) -> Option<Vec<i64>> {
     let kind = match act {
-        Act::Open | Act::Join | Act::Snooze | Act::Dismiss => return None,
+        Act::Open
+        | Act::Join
+        | Act::Snooze
+        | Act::Dismiss
+        | Act::OtpCopy
+        | Act::OtpAutoType
+        | Act::OtpReviewLink => return None,
         Act::MarkRead => ActionKind::MarkRead,
         Act::Archive => ActionKind::Archive,
         Act::Delete => ActionKind::Trash,

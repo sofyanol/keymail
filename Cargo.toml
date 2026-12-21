@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/flectar-mail-core", "crates/flectar-spell", "crates/macos-sandbox", "crates/renderer-probe"]
+members = ["crates/flectar-mail-core", "crates/flectar-spell", "crates/macos-sandbox", "crates/otp-capture", "crates/renderer-probe"]
 exclude = ["crates/blitz-dom", "crates/blitz-paint", "crates/fontique", "crates/i-slint-backend-android-activity", "crates/i-slint-backend-winit", "crates/i-slint-core", "crates/i-slint-renderer-software", "crates/jmap-client", "crates/smithay-clipboard", "crates/spellbook", "crates/vello", "crates/web_atoms", "crates/winit"]
 resolver = "3"
 
@@ -171,6 +171,7 @@ flectar-mail-core = { path = "crates/flectar-mail-core", default-features = fals
 # Which words spelling checks, everywhere, and on Linux the checking itself, with the system's
 # Hunspell dictionaries read in place from disk.
 flectar-spell = { path = "crates/flectar-spell" }
+otp-capture = { path = "crates/otp-capture" }
 # Slint and Blitz share Fontique 0.12, which loads Fontconfig dynamically so
 # both rendering stacks agree on the native ABI.
 fontique_0_12 = { package = "fontique", version = "=0.12.0", features = ["fontconfig-dlopen"] }

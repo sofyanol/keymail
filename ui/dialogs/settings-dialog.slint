@@ -16,6 +16,7 @@ import { SystemNotifications } from "../system-notifications.slint";
 import { Updates } from "../updates.slint";
 import { AgentAccess } from "../agent-access.slint";
 import { AgentAccessPage } from "../components/agent-access-page.slint";
+import { OtpCapturePage } from "../otp-capture.slint";
 import { AppIconPicker } from "../components/app-icon-picker.slint";
 import { MessageColors } from "../message-colors.slint";
 import { MailAdvancedFields, MailPorts, MailSecurityFields, TrustedCertificateFields } from "../components/mail-security-fields.slint";
@@ -1171,6 +1172,7 @@ export component SettingsDialog inherits Rectangle {
             : section == "Data" ? SettingsIconPalette.storage
             : section == "Network" ? SettingsIconPalette.network
             : section == "Agents" ? SettingsIconPalette.agents
+            : section == "SmartCapture" ? #10b981
             : section == "Services" ? SettingsIconPalette.services
             : SettingsIconPalette.about;
     }
@@ -1313,6 +1315,8 @@ export component SettingsDialog inherits Rectangle {
             ? @tr("network proxy socks http connect internet connection firewall tor vpn office no proxy")
             : section == "Agents"
             ? @tr("ai agents assistant local model llm mcp model context protocol automation connected apps access activity")
+            : section == "SmartCapture"
+            ? @tr("smart capture otp verification code 2fa auto type cursor orb activation link phishing api ai")
             : section == "Services"
             ? @tr("services flectar base account sign in subscription paid sync devices business email custom domain mailbox")
             : @tr("about version credits contributors license flectar") + " " + @tr("Privacy policy")
@@ -1330,6 +1334,7 @@ export component SettingsDialog inherits Rectangle {
         || root.settings-section-visible("Shortcuts") || root.settings-section-visible("Data")
         || root.settings-section-visible("Network")
         || root.settings-section-visible("Agents")
+        || root.settings-section-visible("SmartCapture")
         || root.settings-section-visible("Services") || root.settings-section-visible("About");
 
     init => {
@@ -1419,6 +1424,7 @@ export component SettingsDialog inherits Rectangle {
                 : root.settings-section-visible("Data") ? "Data"
                 : root.settings-section-visible("Network") ? "Network"
                 : root.settings-section-visible("Agents") ? "Agents"
+                : root.settings-section-visible("SmartCapture") ? "SmartCapture"
                 : root.settings-section-visible("Services") ? "Services"
                 : root.settings-section-visible("About") ? "About" : root.settings_tab;
         }
@@ -1980,6 +1986,7 @@ export component SettingsDialog inherits Rectangle {
                         if root.settings-section-visible("Data") : SettingsNavItem { text: @tr("Storage"); icon: Icons.database-filled; icon-color: root.settings-icon-color("Data"); selected: root.settings_tab == "Data"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Data"; } }
                         if root.settings-section-visible("Network") : SettingsNavItem { text: @tr("Network"); icon: Icons.globe-filled; icon-color: root.settings-icon-color("Network"); selected: root.settings_tab == "Network"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Network"; } }
                         if root.settings-section-visible("Agents") : SettingsNavItem { text: @tr("AI agents"); icon: SidebarMetrics.plain-icons ? Icons.bot : Icons.bot-filled; icon-color: root.settings-icon-color("Agents"); selected: root.settings_tab == "Agents"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Agents"; } }
+                        if root.settings-section-visible("SmartCapture") : SettingsNavItem { text: @tr("Smart Capture"); icon: SidebarMetrics.plain-icons ? Icons.key : Icons.key-filled; icon-color: root.settings-icon-color("SmartCapture"); selected: root.settings_tab == "SmartCapture"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "SmartCapture"; } }
                         if root.settings-section-visible("Services") : SettingsNavItem { text: @tr("Services"); icon: Icons.cloud-filled; icon-color: root.settings-icon-color("Services"); selected: root.settings_tab == "Services"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Services"; } }
                         if root.settings-section-visible("About") : SettingsNavItem { text: @tr("About"); icon: Icons.info-filled; icon-color: root.settings-icon-color("About"); selected: root.settings_tab == "About"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "About"; } }
                         }
@@ -5087,6 +5094,31 @@ export component SettingsDialog inherits Rectangle {
                         }
                     }
 
+                    if root.settings_tab == "SmartCapture" : smart-capture-scroll := ScrollView {
+                        width: parent.width;
+                        height: parent.height;
+                        mouse-drag-pan-enabled: root.compact;
+                        content-width: self.visible-width;
+
+                        VerticalBox {
+                            x: root.compact ? 16px : max(24px, (smart-capture-scroll.visible-width - 920px) / 2);
+                            width: root.compact ? smart-capture-scroll.visible-width - 32px : min(920px, smart-capture-scroll.visible-width - 48px);
+                            padding-top: root.compact ? LayoutMetrics.compact-header-height + 16px : 28px;
+                            padding-bottom: 32px;
+                            spacing: 12px;
+
+                            SettingsPageTitle { label: @tr("Smart Capture"); title-color: root.title-color; }
+                            OtpCapturePage {
+                                compact: root.compact;
+                                surface: TabStripMetrics.layered ? TabStripMetrics.content : root.surface;
+                                card-border-color: root.border-subtle;
+                                heading: root.heading;
+                                body-text: root.body-text;
+                                secondary-text: root.secondary-text;
+                            }
+                        }
+                    }
+
                     if root.settings_tab == "Services" : services-scroll := ScrollView {
                         width: parent.width;
                         height: parent.height;
@@ -5300,7 +5332,7 @@ export component SettingsDialog inherits Rectangle {
                                     SettingsLinkRow {
                                         text: @tr("Flectar");
                                         description: @tr("Company website");
-                                        icon: @image-url("../../resources/app-icon/flectar-mail-masked.svg");
+                                        icon: @image-url("../../resources/app-icon/flectar-mail-window.png");
                                         colorize-icon: false;
                                         accent: root.accent;
                                         body-text: root.body-text;
@@ -5390,6 +5422,7 @@ export component SettingsDialog inherits Rectangle {
                     : root.settings_tab == "Data" ? @tr("Storage")
                     : root.settings_tab == "Network" ? @tr("Network")
                     : root.settings_tab == "Agents" ? @tr("AI agents")
+                    : root.settings_tab == "SmartCapture" ? @tr("Smart Capture")
                     : root.settings_tab == "Services" ? @tr("Services") : @tr("About");
                 show-leading: true;
                 leading-icon: Icons.sliders-filled;
@@ -5467,6 +5500,7 @@ export component SettingsDialog inherits Rectangle {
                     if root.settings-section-visible("Data") : SettingsNavItem { touch: true; text: @tr("Storage"); icon: Icons.database-filled; icon-color: root.settings-icon-color("Data"); selected: root.settings_tab == "Data"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Data"; root.compact-nav-open = false; } }
                     if root.settings-section-visible("Network") : SettingsNavItem { touch: true; text: @tr("Network"); icon: Icons.globe-filled; icon-color: root.settings-icon-color("Network"); selected: root.settings_tab == "Network"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Network"; root.compact-nav-open = false; } }
                     if root.settings-section-visible("Agents") : SettingsNavItem { touch: true; text: @tr("AI agents"); icon: SidebarMetrics.plain-icons ? Icons.bot : Icons.bot-filled; icon-color: root.settings-icon-color("Agents"); selected: root.settings_tab == "Agents"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Agents"; root.compact-nav-open = false; } }
+                    if root.settings-section-visible("SmartCapture") : SettingsNavItem { touch: true; text: @tr("Smart Capture"); icon: SidebarMetrics.plain-icons ? Icons.key : Icons.key-filled; icon-color: root.settings-icon-color("SmartCapture"); selected: root.settings_tab == "SmartCapture"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "SmartCapture"; root.compact-nav-open = false; } }
                     if root.settings-section-visible("Services") : SettingsNavItem { touch: true; text: @tr("Services"); icon: Icons.cloud-filled; icon-color: root.settings-icon-color("Services"); selected: root.settings_tab == "Services"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "Services"; root.compact-nav-open = false; } }
                     if root.settings-section-visible("About") : SettingsNavItem { touch: true; text: @tr("About"); icon: Icons.info-filled; icon-color: root.settings-icon-color("About"); selected: root.settings_tab == "About"; accent: root.accent; accent-soft: root.accent-soft; body-text: root.body-text; muted-text: root.muted-text; clicked => { root.settings_tab = "About"; root.compact-nav-open = false; } }
                     Rectangle { vertical-stretch: 1; }

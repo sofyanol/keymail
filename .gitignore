@@ -51,3 +51,7 @@
 /packaging/flatpak/secret-portal-test/build/
 /packaging/flatpak/secret-portal-test/.flatpak-builder/
 /packaging/flatpak/secret-portal-test/Cargo.lock
+
+# KeyMail local packaging outputs
+/dist-setup/
+/crates/otp-capture/target/

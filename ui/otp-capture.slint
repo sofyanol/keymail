@@ -1,0 +1,729 @@
+import { HorizontalBox, ScrollView, VerticalBox } from "std-widgets.slint";
+import { Button } from "components/button.slint";
+import { IconButton, LineEdit } from "components/controls.slint";
+import { SettingsSelectRow, SettingsSwitchRow } from "components/settings-components.slint";
+import { AppTheme, LayoutMetrics, MailIconPalette, MotionSettings } from "design-system.slint";
+import { TypeScale } from "typography.slint";
+import { Icons } from "look.slint";
+
+export struct OtpHistoryItem {
+    service: string,
+    kind: string,
+    summary: string,
+    risk: string,
+    time: string,
+    has-code: bool,
+    code: string,
+    has-link: bool,
+    url: string,
+    sender: string,
+    button-text: string,
+    is-button-box: bool,
+    risk-reason: string,
+}
+
+export global OtpCaptureUi {
+    // Opens the standalone overlay (e.g., from onboarding before any account is added).
+    in-out property <bool> standalone-open: false;
+
+    // Master toggles & detection
+    in-out property <bool> enabled: true;
+    in-out property <bool> capture-codes: true;
+    in-out property <bool> capture-links: true;
+    // 0: Hybrid, 1: AI Only, 2: Local Only
+    in-out property <int> detection-mode-index: 0;
+    // 0: Auto-copy, 1: Copy on click, 2: Auto-type
+    in-out property <int> code-action-index: 0;
+    in-out property <bool> secret-clipboard: true;
+    // 0: Never, 1: 30s, 2: 60s, 3: 120s
+    in-out property <int> clipboard-clear-index: 2;
+    in-out property <bool> require-link-confirmation: true;
+
+    // Cursor Orb & Auto-Type
+    in-out property <bool> cursor-orb-enabled: true;
+    // 0: Auto-Type, 1: Copy Only
+    in-out property <int> cursor-orb-action-index: 0;
+    // 0: Fast (25ms), 1: Smooth (50ms), 2: Classic (80ms)
+    in-out property <int> auto-type-speed-index: 1;
+    in-out property <bool> auto-type-browsers-only: true;
+
+    // Micro-sounds
+    // 0: Modern Glass, 1: Soft Warm, 2: System, 3: Off
+    in-out property <int> sound-style-index: 0;
+
+    // Unified AI API configuration (inside this single tab)
+    // 0: OpenAI, 1: Gemini, 2: Anthropic, 3: OpenRouter, 4: Ollama, 5: Custom
+    in-out property <int> ai-provider-index: 0;
+    in-out property <string> ai-base-url: "https://api.openai.com/v1";
+    in-out property <string> ai-model: "gpt-4o-mini";
+    in-out property <string> ai-api-key-draft: "";
+    in-out property <bool> ai-key-saved: false;
+    in-out property <bool> ai-testing: false;
+    in-out property <string> ai-status: "";
+    in-out property <string> ai-status-kind: ""; // "ok" | "err" | ""
+    in-out property <string> engine-badge: "Hybrid · Local + AI";
+
+    // Test Playground
+    in-out property <string> playground-input: "";
+    in-out property <string> playground-status: "";
+    in-out property <string> last-result: "";
+    in-out property <[OtpHistoryItem]> history: [];
+
+    // Built-in Silent Auto-Updater
+    in-out property <string> current-version: "";
+    in-out property <bool> update-checking: false;
+    in-out property <bool> update-available: false;
+    in-out property <bool> update-installing: false;
+    in-out property <string> update-latest-version: "";
+    in-out property <string> update-status: "";
+
+    // Callbacks handled by src/otp_capture_bridge.rs
+    callback save-settings();
+    callback provider-changed(int);
+    callback save-api-key(string);
+    callback clear-api-key();
+    callback test-ai-connection();
+    callback preview-sound();
+    callback run-mock-test(string);
+    callback copy-history-code(string);
+    callback review-history-link(int);
+    callback check-for-updates();
+    callback install-update();
+}
+
+component OtpCard inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <color> surface: AppTheme.surface;
+    in property <color> card-border-color: AppTheme.border-subtle;
+    in property <color> heading: AppTheme.heading;
+    background: root.surface;
+    border-radius: LayoutMetrics.container-radius;
+    border-width: 1px;
+    border-color: root.card-border-color;
+    vertical-stretch: 0;
+    height: card-content.preferred-height;
+
+    card-content := VerticalBox {
+        padding-top: 16px;
+        padding-right: 20px;
+        padding-bottom: 16px;
+        padding-left: 20px;
+        spacing: 10px;
+        if root.title != "" : VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: root.title;
+                color: root.heading;
+                font-size: TypeScale.subtitle;
+                font-weight: 700;
+            }
+            if root.subtitle != "" : Text {
+                text: root.subtitle;
+                color: AppTheme.secondary;
+                font-size: TypeScale.caption;
+                wrap: word-wrap;
+            }
+        }
+        @children
+    }
+}
+
+component EngineBadge inherits Rectangle {
+    in property <string> text;
+    in property <color> tone: #10b981;
+    height: 26px;
+    border-radius: 13px;
+    background: root.tone.with-alpha(0.14);
+    border-width: 1px;
+    border-color: root.tone.with-alpha(0.35);
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        alignment: center;
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 7px;
+            height: 7px;
+            border-radius: 3.5px;
+            background: root.tone;
+        }
+        Text {
+            text: root.text;
+            color: root.tone;
+            font-size: 11px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component OtpCapturePage inherits VerticalLayout {
+    in property <bool> compact: false;
+    in property <color> surface: AppTheme.surface;
+    in property <color> card-border-color: AppTheme.border-subtle;
+    in property <color> heading: AppTheme.heading;
+    in property <color> body-text: AppTheme.body;
+    in property <color> secondary-text: AppTheme.secondary;
+    spacing: 14px;
+
+    // Header Card with Master Toggle & Live Engine Status
+    OtpCard {
+        surface: root.surface;
+        card-border-color: root.card-border-color;
+        heading: root.heading;
+
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: space-between;
+
+            HorizontalLayout {
+                spacing: 10px;
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 34px;
+                    height: 34px;
+                    border-radius: 9px;
+                    background: MailIconPalette.verification-code.with-alpha(0.16);
+                    border-width: 1px;
+                    border-color: MailIconPalette.verification-code.with-alpha(0.35);
+                    Image {
+                        width: 18px;
+                        height: 18px;
+                        source: Icons.key-filled;
+                        colorize: MailIconPalette.verification-code;
+                        image-fit: contain;
+                    }
+                }
+                VerticalLayout {
+                    spacing: 2px;
+                    Text {
+                        text: @tr("KeyMail Smart Verification Capture");
+                        color: root.heading;
+                        font-size: TypeScale.subtitle;
+                        font-weight: 700;
+                    }
+                    Text {
+                        text: @tr("Detects OTP codes (Arabic & English) and HTML button activation links automatically.");
+                        color: root.secondary-text;
+                        font-size: TypeScale.caption;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            EngineBadge {
+                y: (parent.height - self.height) / 2;
+                text: OtpCaptureUi.enabled ? OtpCaptureUi.engine-badge : @tr("Paused");
+                tone: OtpCaptureUi.enabled
+                    ? (OtpCaptureUi.ai-key-saved || OtpCaptureUi.ai-provider-index == 4 ? #10b981 : #f59e0b)
+                    : AppTheme.muted;
+            }
+        }
+
+        Rectangle { height: 1px; background: AppTheme.border-subtle; }
+
+        SettingsSwitchRow {
+            compact: root.compact;
+            title: @tr("Enable Smart Verification Capture");
+            description: @tr("Watch incoming synced emails for one-time codes and activation links.");
+            checked <=> OtpCaptureUi.enabled;
+            title-color: root.heading;
+            description-color: root.secondary-text;
+            toggled => { OtpCaptureUi.save-settings(); }
+        }
+        SettingsSwitchRow {
+            compact: root.compact;
+            enabled: OtpCaptureUi.enabled;
+            title: @tr("Capture one-time codes (OTP)");
+            description: @tr("Supports Eastern Arabic digits (٠١٢٣ → 0123) and ignores prices/order numbers.");
+            checked <=> OtpCaptureUi.capture-codes;
+            title-color: root.heading;
+            description-color: root.secondary-text;
+            toggled => { OtpCaptureUi.save-settings(); }
+        }
+        SettingsSwitchRow {
+            compact: root.compact;
+            enabled: OtpCaptureUi.enabled;
+            title: @tr("Capture activation & magic links");
+            description: @tr("Detects styled HTML button-boxes and Outlook VML buttons while filtering footer noise.");
+            checked <=> OtpCaptureUi.capture-links;
+            title-color: root.heading;
+            description-color: root.secondary-text;
+            toggled => { OtpCaptureUi.save-settings(); }
+        }
+        SettingsSwitchRow {
+            compact: root.compact;
+            enabled: OtpCaptureUi.enabled;
+            title: @tr("Always confirm before opening links");
+            description: @tr("Shows sender vs domain check so you never activate someone else's signup by mistake.");
+            checked <=> OtpCaptureUi.require-link-confirmation;
+            title-color: root.heading;
+            description-color: root.secondary-text;
+            toggled => { OtpCaptureUi.save-settings(); }
+        }
+    }
+
+    // Unified Smart AI Engine Card (all API settings right here in one tab!)
+    OtpCard {
+        title: @tr("Smart AI Engine (API)");
+        subtitle: @tr("All AI settings live inside Smart Capture. Keys are stored securely in Windows Credential Manager.");
+        surface: root.surface;
+        card-border-color: root.card-border-color;
+        heading: root.heading;
+
+        SettingsSelectRow {
+            compact: root.compact;
+            title: @tr("Detection mode");
+            description: @tr("Hybrid runs instant local rules first, calling AI only when helpful.");
+            choices: [
+                @tr("Hybrid (Local + AI)"),
+                @tr("AI Only"),
+                @tr("Local Only (Offline)"),
+            ];
+            selected-index <=> OtpCaptureUi.detection-mode-index;
+            title-color: root.heading;
+            description-color: root.secondary-text;
+            selected => { OtpCaptureUi.save-settings(); }
+        }
+
+        SettingsSelectRow {
+            compact: root.compact;
+            title: @tr("AI provider");
+            description: @tr("Choose a cloud API or a local Ollama server.");
+            choices: [
+                "OpenAI",
+                "Google Gemini",
+                "Anthropic Claude",
+                "OpenRouter",
+                "Ollama (Local)",
+                "Custom OpenAI-Compatible",
+            ];
+            selected-index <=> OtpCaptureUi.ai-provider-index;
+            title-color: root.heading;
+            description-color: root.secondary-text;
+            selected(idx, _) => { OtpCaptureUi.provider-changed(idx); }
+        }
+
+        HorizontalLayout {
+            spacing: 10px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Text { text: @tr("API Base URL"); color: root.secondary-text; font-size: TypeScale.caption; }
+                LineEdit {
+                    text <=> OtpCaptureUi.ai-base-url;
+                    placeholder-text: "https://api.openai.com/v1";
+                    edited => { OtpCaptureUi.save-settings(); }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Text { text: @tr("Model"); color: root.secondary-text; font-size: TypeScale.caption; }
+                LineEdit {
+                    text <=> OtpCaptureUi.ai-model;
+                    placeholder-text: "gpt-4o-mini";
+                    edited => { OtpCaptureUi.save-settings(); }
+                }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 4px;
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: OtpCaptureUi.ai-key-saved
+                        ? @tr("API Key (saved securely in Credential Manager)")
+                        : @tr("API Key");
+                    color: OtpCaptureUi.ai-key-saved ? #10b981 : root.secondary-text;
+                    font-size: TypeScale.caption;
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit {
+                    horizontal-stretch: 1;
+                    text <=> OtpCaptureUi.ai-api-key-draft;
+                    input-type: password;
+                    placeholder-text: OtpCaptureUi.ai-key-saved
+                        ? "••••••••••••••••  (enter new key to replace)"
+                        : "sk-... / AIza... / sk-ant-...";
+                }
+                Button {
+                    text: @tr("Save Key");
+                    primary: true;
+                    clicked => {
+                        OtpCaptureUi.save-api-key(OtpCaptureUi.ai-api-key-draft);
+                        OtpCaptureUi.ai-api-key-draft = "";
+                    }
+                }
+                if OtpCaptureUi.ai-key-saved : Button {
+                    text: @tr("Remove");
+                    destructive: true;
+                    clicked => { OtpCaptureUi.clear-api-key(); }
+                }
+                Button {
+                    text: OtpCaptureUi.ai-testing ? @tr("Testing…") : @tr("Test Connection");
+                    enabled: !OtpCaptureUi.ai-testing;
+                    clicked => { OtpCaptureUi.test-ai-connection(); }
+                }
+            }
+        }
+
+        if OtpCaptureUi.ai-status != "" : Text {
+            text: OtpCaptureUi.ai-status;
+            color: OtpCaptureUi.ai-status-kind == "ok" ? #10b981
+                : OtpCaptureUi.ai-status-kind == "err" ? AppTheme.destructive-text
+                : root.secondary-text;
+            font-size: TypeScale.caption;
+            wrap: word-wrap;
+        }
+    }
+
+    // Actions, Cursor Orb, Auto-Type & Sounds
+    OtpCard {
+        title: @tr("Cursor Orb, Auto-Type & Sound");
+        subtitle: @tr("Smooth Unicode typing works identically on Arabic and English keyboard layouts.");
+        surface: root.surface;
+        card-border-color: root.card-border-color;
+        heading: root.heading;
+
+        SettingsSelectRow {
+            compact: root.compact;
+            title: @tr("When a code arrives");
+            description: @tr("Copy immediately, wait for click, or auto-type into the active browser field.");
+            choices: [
+                @tr("Auto-copy to clipboard"),
+                @tr("Copy on click only"),
+                @tr("Auto-type immediately"),
+            ];
+            selected-index <=> OtpCaptureUi.code-action-index;
+            title-color: root.heading;
+            description-color: root.secondary-text;
+            selected => { OtpCaptureUi.save-settings(); }
+        }
+
+        SettingsSelectRow {
+            compact: root.compact;
+            title: @tr("Auto-clear clipboard");
+            description: @tr("Clears the captured code from clipboard history after a delay.");
+            choices: [
+                @tr("Never"),
+                @tr("30 seconds"),
+                @tr("60 seconds"),
+                @tr("2 minutes"),
+            ];
+            selected-index <=> OtpCaptureUi.clipboard-clear-index;
+            title-color: root.heading;
+            description-color: root.secondary-text;
+            selected => { OtpCaptureUi.save-settings(); }
+        }
+
+        SettingsSwitchRow {
+            compact: root.compact;
+            title: @tr("Floating Cursor Orb");
+            description: @tr("Non-focus-stealing pill appears near your cursor so one click types or copies the code.");
+            checked <=> OtpCaptureUi.cursor-orb-enabled;
+            title-color: root.heading;
+            description-color: root.secondary-text;
+            toggled => { OtpCaptureUi.save-settings(); }
+        }
+
+        SettingsSelectRow {
+            compact: root.compact;
+            title: @tr("Cursor Orb click action");
+            description: @tr("What happens when you left-click the floating orb.");
+            choices: [
+                @tr("Animated Auto-Type"),
+                @tr("Copy to clipboard"),
+            ];
+            selected-index <=> OtpCaptureUi.cursor-orb-action-index;
+            title-color: root.heading;
+            description-color: root.secondary-text;
+            selected => { OtpCaptureUi.save-settings(); }
+        }
+
+        SettingsSelectRow {
+            compact: root.compact;
+            title: @tr("Auto-Type cadence");
+            description: @tr("Typing speed animation (press Esc anytime to cancel).");
+            choices: [
+                @tr("Fast (25 ms)"),
+                @tr("Smooth (50 ms)"),
+                @tr("Classic (80 ms)"),
+            ];
+            selected-index <=> OtpCaptureUi.auto-type-speed-index;
+            title-color: root.heading;
+            description-color: root.secondary-text;
+            selected => { OtpCaptureUi.save-settings(); }
+        }
+
+        SettingsSwitchRow {
+            compact: root.compact;
+            title: @tr("Restrict Auto-Type to browsers & KeyMail");
+            description: @tr("Prevents accidentally typing codes into chat apps like Discord or WhatsApp.");
+            checked <=> OtpCaptureUi.auto-type-browsers-only;
+            title-color: root.heading;
+            description-color: root.secondary-text;
+            toggled => { OtpCaptureUi.save-settings(); }
+        }
+
+        HorizontalLayout {
+            spacing: 10px;
+            SettingsSelectRow {
+                horizontal-stretch: 1;
+                compact: root.compact;
+                title: @tr("Capture micro-sound");
+                description: @tr("Modern synthesized tone played when a code or link is detected.");
+                choices: [
+                    @tr("Modern Glass"),
+                    @tr("Soft Warm"),
+                    @tr("System Default"),
+                    @tr("Silent"),
+                ];
+                selected-index <=> OtpCaptureUi.sound-style-index;
+                title-color: root.heading;
+                description-color: root.secondary-text;
+                selected => { OtpCaptureUi.save-settings(); }
+            }
+            Button {
+                y: (parent.height - self.height) / 2;
+                text: @tr("Preview");
+                clicked => { OtpCaptureUi.preview-sound(); }
+            }
+        }
+    }
+
+    // Interactive Test Playground
+    OtpCard {
+        title: @tr("Interactive Test Playground");
+        subtitle: @tr("Try Smart Capture immediately — no email account required. Click into the test box below to test Cursor Orb + Auto-Type.");
+        surface: root.surface;
+        card-border-color: root.card-border-color;
+        heading: root.heading;
+
+        HorizontalLayout {
+            spacing: 8px;
+            Button {
+                horizontal-stretch: 1;
+                text: @tr("Test English OTP");
+                clicked => { OtpCaptureUi.run-mock-test("otp_en"); }
+            }
+            Button {
+                horizontal-stretch: 1;
+                text: @tr("Test Arabic OTP (٠١٢٣)");
+                clicked => { OtpCaptureUi.run-mock-test("otp_ar"); }
+            }
+            Button {
+                horizontal-stretch: 1;
+                text: @tr("Test Button Link");
+                clicked => { OtpCaptureUi.run-mock-test("button_link"); }
+            }
+            Button {
+                horizontal-stretch: 1;
+                text: @tr("Test Phishing Link");
+                destructive: true;
+                clicked => { OtpCaptureUi.run-mock-test("phishing_link"); }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 4px;
+            Text {
+                text: @tr("Mock Verification Input Box (click here, then click the Floating Cursor Orb!)");
+                color: root.secondary-text;
+                font-size: TypeScale.caption;
+            }
+            LineEdit {
+                text <=> OtpCaptureUi.playground-input;
+                placeholder-text: @tr("Waiting for Auto-Type code…");
+            }
+        }
+
+        if OtpCaptureUi.last-result != "" : Rectangle {
+            border-radius: LayoutMetrics.corner-radius;
+            background: AppTheme.surface-raised;
+            border-width: 1px;
+            border-color: AppTheme.border-subtle;
+            height: res-txt.preferred-height + 16px;
+            res-txt := Text {
+                x: 12px;
+                y: 8px;
+                width: parent.width - 24px;
+                text: OtpCaptureUi.last-result;
+                color: root.body-text;
+                font-size: TypeScale.caption;
+                wrap: word-wrap;
+            }
+        }
+
+        if OtpCaptureUi.history.length > 0 : VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: @tr("Recent Captures");
+                color: root.secondary-text;
+                font-size: TypeScale.caption;
+                font-weight: 600;
+            }
+            for item[idx] in OtpCaptureUi.history : Rectangle {
+                border-radius: LayoutMetrics.corner-radius;
+                background: AppTheme.surface-raised;
+                border-width: 1px;
+                border-color: AppTheme.border-subtle;
+                height: 48px;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 10px;
+                    spacing: 10px;
+                    alignment: space-between;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 1px;
+                        Text {
+                            text: item.service + " · " + item.summary;
+                            color: root.heading;
+                            font-size: TypeScale.secondary;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: item.kind + " · " + item.time + " · " + item.risk;
+                            color: root.secondary-text;
+                            font-size: 11px;
+                            overflow: elide;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        if item.has-code : Button {
+                            y: (parent.height - self.height) / 2;
+                            text: @tr("Copy");
+                            clicked => { OtpCaptureUi.copy-history-code(item.code); }
+                        }
+                        if item.has-link : Button {
+                            y: (parent.height - self.height) / 2;
+                            text: @tr("Review Link");
+                            clicked => { OtpCaptureUi.review-history-link(idx); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Updates Card (silent auto-updater)
+    OtpCard {
+        title: @tr("KeyMail Updates");
+        subtitle: @tr("Silent background updates from github.com/sofyanol/keymail (single installer, no prompts).");
+        surface: root.surface;
+        card-border-color: root.card-border-color;
+        heading: root.heading;
+
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: space-between;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Text {
+                    text: OtpCaptureUi.current-version != ""
+                        ? "Current version: v" + OtpCaptureUi.current-version
+                        : "KeyMail";
+                    color: root.heading;
+                    font-size: TypeScale.secondary;
+                    font-weight: 600;
+                }
+                if OtpCaptureUi.update-status != "" : Text {
+                    text: OtpCaptureUi.update-status;
+                    color: OtpCaptureUi.update-available ? #10b981 : root.secondary-text;
+                    font-size: TypeScale.caption;
+                    wrap: word-wrap;
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Button {
+                    text: OtpCaptureUi.update-checking ? @tr("Checking…") : @tr("Check for Updates");
+                    enabled: !OtpCaptureUi.update-checking && !OtpCaptureUi.update-installing;
+                    clicked => { OtpCaptureUi.check-for-updates(); }
+                }
+                if OtpCaptureUi.update-available : Button {
+                    text: OtpCaptureUi.update-installing ? @tr("Installing…") : @tr("Update Silently");
+                    primary: true;
+                    enabled: !OtpCaptureUi.update-installing;
+                    clicked => { OtpCaptureUi.install-update(); }
+                }
+            }
+        }
+    }
+}
+
+// Standalone overlay accessible from the Welcome / Onboarding screen before any account is added.
+export component OtpCaptureStandaloneOverlay inherits Rectangle {
+    background: AppTheme.page-bg;
+
+    VerticalLayout {
+        width: parent.width;
+        height: parent.height;
+
+        // Top bar
+        Rectangle {
+            height: 52px;
+            background: AppTheme.surface;
+            border-width: 0px;
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 16px;
+                alignment: space-between;
+                HorizontalLayout {
+                    spacing: 10px;
+                    Image {
+                        y: (parent.height - self.height) / 2;
+                        width: 20px;
+                        height: 20px;
+                        source: Icons.key-filled;
+                        colorize: MailIconPalette.verification-code;
+                        image-fit: contain;
+                    }
+                    Text {
+                        text: @tr("KeyMail · Smart Capture & Test Playground");
+                        color: AppTheme.title;
+                        font-size: TypeScale.subtitle;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+                IconButton {
+                    y: (parent.height - self.height) / 2;
+                    icon: Icons.x;
+                    icon-color: AppTheme.secondary;
+                    accessible-label: @tr("Close Smart Capture");
+                    clicked => { OtpCaptureUi.standalone-open = false; }
+                }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                width: parent.width;
+                height: 1px;
+                background: AppTheme.border-subtle;
+            }
+        }
+
+        scroll := ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            VerticalBox {
+                x: max(20px, (scroll.visible-width - 880px) / 2);
+                width: min(880px, scroll.visible-width - 40px);
+                padding-top: 22px;
+                padding-bottom: 32px;
+                OtpCapturePage {}
+            }
+        }
+    }
+}

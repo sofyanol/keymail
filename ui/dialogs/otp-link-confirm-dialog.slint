@@ -1,0 +1,260 @@
+import { HorizontalBox, VerticalBox } from "std-widgets.slint";
+import { Button } from "../components/button.slint";
+import { AppTheme, LayoutMetrics, MotionSettings } from "../design-system.slint";
+import { TypeScale } from "../typography.slint";
+import { Icons } from "../look.slint";
+
+// Global state for the mandatory Safe Activation Link Confirmation dialog.
+// Prevents accidental account activation or phishing clicks when another person
+// triggered the verification email.
+export global OtpLinkConfirmUi {
+    in-out property <bool> open: false;
+    in-out property <string> service-name;
+    in-out property <string> sender-email;
+    in-out property <string> button-text;
+    in-out property <bool> is-button-box: false;
+    in-out property <string> activation-url;
+    in-out property <string> activation-domain;
+    // "safe" | "caution" | "suspicious"
+    in-out property <string> risk-level: "safe";
+    in-out property <string> risk-reason;
+    in-out property <string> action-intent;
+    callback confirm-open();
+    callback cancel();
+}
+
+export component OtpLinkConfirmDialog inherits Rectangle {
+    background: AppTheme.dark ? #000000a6 : #00000066;
+
+    private property <color> risk-fg: OtpLinkConfirmUi.risk-level == "suspicious"
+        ? AppTheme.destructive-text
+        : OtpLinkConfirmUi.risk-level == "caution"
+            ? #d97706
+            : #10b981;
+    private property <color> risk-bg: OtpLinkConfirmUi.risk-level == "suspicious"
+        ? #b7373124
+        : OtpLinkConfirmUi.risk-level == "caution"
+            ? #f59e0b22
+            : #10b9811f;
+    private property <string> risk-title: OtpLinkConfirmUi.risk-level == "suspicious"
+        ? @tr("Suspicious link — review carefully")
+        : OtpLinkConfirmUi.risk-level == "caution"
+            ? @tr("Domain differs from sender")
+            : @tr("Safe HTTPS · Verified link");
+
+    TouchArea {
+        clicked => {
+            OtpLinkConfirmUi.open = false;
+            OtpLinkConfirmUi.cancel();
+        }
+    }
+
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(parent.width - 32px, 500px);
+        height: card.preferred-height;
+        background: AppTheme.surface;
+        border-radius: LayoutMetrics.container-radius;
+        border-width: 1px;
+        border-color: OtpLinkConfirmUi.risk-level == "suspicious" ? AppTheme.destructive : AppTheme.border;
+        drop-shadow-blur: 28px;
+        drop-shadow-offset-y: 12px;
+        drop-shadow-color: AppTheme.popover-shadow;
+
+        animate opacity { duration: MotionSettings.enabled ? 140ms : 0ms; }
+
+        TouchArea {}
+
+        card := VerticalBox {
+            padding: 22px;
+            spacing: 14px;
+
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+
+                Rectangle {
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 10px;
+                    background: root.risk-bg;
+                    border-width: 1px;
+                    border-color: root.risk-fg.with-alpha(0.35);
+
+                    Image {
+                        width: 20px;
+                        height: 20px;
+                        source: OtpLinkConfirmUi.risk-level == "safe" ? Icons.check-circle : Icons.alert;
+                        colorize: root.risk-fg;
+                        image-fit: contain;
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 2px;
+                    Text {
+                        text: @tr("Confirm activation link");
+                        color: AppTheme.title;
+                        font-size: TypeScale.subtitle;
+                        font-weight: 700;
+                    }
+                    Text {
+                        text: @tr("Only continue if you personally requested this action.");
+                        color: AppTheme.secondary;
+                        font-size: TypeScale.caption;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            // Risk badge banner
+            Rectangle {
+                border-radius: LayoutMetrics.corner-radius;
+                background: root.risk-bg;
+                border-width: 1px;
+                border-color: root.risk-fg.with-alpha(0.35);
+                height: risk-col.preferred-height;
+
+                risk-col := VerticalLayout {
+                    padding: 12px;
+                    spacing: 3px;
+                    Text {
+                        text: root.risk-title;
+                        color: root.risk-fg;
+                        font-size: TypeScale.secondary;
+                        font-weight: 700;
+                    }
+                    if OtpLinkConfirmUi.risk-reason != "" : Text {
+                        text: OtpLinkConfirmUi.risk-reason;
+                        color: AppTheme.body;
+                        font-size: TypeScale.caption;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            // Details card
+            Rectangle {
+                border-radius: LayoutMetrics.corner-radius;
+                background: AppTheme.surface-raised;
+                border-width: 1px;
+                border-color: AppTheme.border-subtle;
+                height: detail-col.preferred-height;
+
+                detail-col := VerticalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            width: 96px;
+                            text: @tr("Service");
+                            color: AppTheme.muted;
+                            font-size: TypeScale.caption;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: OtpLinkConfirmUi.service-name;
+                            color: AppTheme.title;
+                            font-size: TypeScale.secondary;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            width: 96px;
+                            text: @tr("Sender");
+                            color: AppTheme.muted;
+                            font-size: TypeScale.caption;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: OtpLinkConfirmUi.sender-email;
+                            color: AppTheme.body;
+                            font-size: TypeScale.caption;
+                            overflow: elide;
+                        }
+                    }
+
+                    if OtpLinkConfirmUi.button-text != "" : HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            width: 96px;
+                            text: @tr("Button");
+                            color: AppTheme.muted;
+                            font-size: TypeScale.caption;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: OtpLinkConfirmUi.is-button-box
+                                ? OtpLinkConfirmUi.button-text + "  [HTML Button Box]"
+                                : OtpLinkConfirmUi.button-text;
+                            color: AppTheme.accent;
+                            font-size: TypeScale.caption;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            width: 96px;
+                            text: @tr("Destination");
+                            color: AppTheme.muted;
+                            font-size: TypeScale.caption;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: OtpLinkConfirmUi.activation-domain != ""
+                                ? OtpLinkConfirmUi.activation-domain
+                                : OtpLinkConfirmUi.activation-url;
+                            color: root.risk-fg;
+                            font-size: TypeScale.caption;
+                            font-weight: 700;
+                            overflow: elide;
+                        }
+                    }
+
+                    Text {
+                        text: OtpLinkConfirmUi.activation-url;
+                        color: AppTheme.faint;
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+
+                Button {
+                    text: @tr("Cancel");
+                    clicked => {
+                        OtpLinkConfirmUi.open = false;
+                        OtpLinkConfirmUi.cancel();
+                    }
+                }
+
+                Button {
+                    text: OtpLinkConfirmUi.risk-level == "suspicious"
+                        ? @tr("Open anyway")
+                        : @tr("Yes, open link in browser");
+                    primary: OtpLinkConfirmUi.risk-level != "suspicious";
+                    destructive: OtpLinkConfirmUi.risk-level == "suspicious";
+                    clicked => {
+                        OtpLinkConfirmUi.open = false;
+                        OtpLinkConfirmUi.confirm-open();
+                    }
+                }
+            }
+        }
+    }
+}

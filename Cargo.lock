@@ -2528,6 +2528,7 @@ dependencies = [
  "objc2-service-management",
  "objc2-ui-kit 0.3.2",
  "objc2-user-notifications 0.3.2",
+ "otp-capture",
  "parley",
  "pdfium-render",
  "peniko",
@@ -5974,6 +5975,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e2355d85b9a3786f481747ced0e0ff2ba35213a1f9bd406ed906554d7af805a1"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "otp-capture"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "chrono",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "url",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
